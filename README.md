@@ -1,5 +1,7 @@
 # Wizard chess
 
+![A stone queen shatters a bishop mid-game, with the move record beside the 3D board](docs/screenshot.jpg)
+
 A 3D chess game for the browser. It is plain HTML, CSS and JavaScript: no build step, server code or outside services.
 
 ## Put it online
