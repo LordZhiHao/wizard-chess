@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Wizard chess</title>
+<meta name="description" content="A 3D chess game where stone pieces march, duel and shatter. Play by tap, text or voice, with every move recorded.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#2a0f1c">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-192.png"><meta name="apple-mobile-web-app-title" content="Wizard chess">
+<style>
+/* Ruined porphyry hall at dusk: wine stone ground, bone lettering, witch-fire green for anything you can act on, ember for danger. One palette, always dark. */
+:root{color-scheme:dark;--bg:#2a0f1c;--slab:#3b1728;--edge:#67304a;--ink:#f7ead6;--dim:#d5b3b0;--fire:#62f5cf;--ember:#ff8a66;--on:#0c2b24}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.4 "Alegreya Sans","Gill Sans",Calibri,sans-serif;display:flex;flex-direction:column;overflow:hidden;font-variant-numeric:lining-nums}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--edge);background:var(--slab);border-radius:6px;min-height:44px;padding:0 14px}
+button:hover:not(:disabled){border-color:var(--fire)}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--fire);outline-offset:2px}
+.go{background:var(--fire);color:var(--on);border-color:var(--fire);font-weight:700}
+h1,h2{font-family:"Grenze Gotisch","Old English Text MT",Georgia,serif;font-weight:700;line-height:1.05;margin:0}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#top{flex:none;display:flex;align-items:center;gap:8px;padding:6px 12px 6px 18px;min-height:56px}
+#top h1{font-size:clamp(30px,4vw,38px);margin-right:auto;white-space:nowrap}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:0}
+#hall{position:relative;overflow:hidden;background:#2c0e1d}
+#c{width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-4px}
+#wake{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font:600 28px "Grenze Gotisch",Georgia,serif;pointer-events:none}
+#say{position:absolute;left:0;top:0;max-width:210px;background:var(--ink);color:#33101f;font-weight:500;line-height:1.25;padding:7px 12px;border-radius:9px;pointer-events:none;opacity:0;transition:opacity .2s;will-change:transform}
+#say.on{opacity:1}#say::after{content:"";position:absolute;left:50%;bottom:-6px;width:12px;height:12px;margin-left:-6px;background:inherit;transform:rotate(45deg)}
+#tools{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 24px)}
+#tools button{background:#2a0f1ce0;padding:0 12px 0 9px;display:flex;align-items:center;gap:6px;font-size:15px}
+#tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#tools [aria-pressed=true]{border-color:var(--fire);color:var(--fire)}
+#end{position:absolute;left:50%;top:9%;transform:translateX(-50%);width:min(420px,calc(100% - 32px));text-align:center;background:var(--ink);color:#33101f;border-radius:10px;padding:18px 20px 20px}
+#end h2{font-size:40px}#end p{margin:6px 0 14px}#end div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}#end button:not(.go){background:transparent;border-color:#33101f66}#end .go{background:#33101f;color:var(--ink);border-color:#33101f}
+#flat{position:absolute;inset:0;display:grid;place-items:center;background:#3a1426;padding:12px 12px 68px;container-type:size}
+#grid{width:min(100cqw,100cqh);aspect-ratio:1;display:grid;grid-template:repeat(8,1fr)/repeat(8,1fr);border:3px solid #c58a4e}
+#grid button{border:0;border-radius:0;min-height:0;padding:0;position:relative;font:clamp(18px,8cqmin,64px)/1 "DejaVu Sans","Segoe UI Symbol","Apple Symbols",sans-serif;display:grid;place-items:center;background:#d8c3a0}
+#grid .d{background:#85364d}#grid .w{color:#fffaf0;-webkit-text-stroke:1.5px #33101f;paint-order:stroke}#grid .b{color:#1e1822;-webkit-text-stroke:1px #a9d8cb;paint-order:stroke}
+#grid .last{box-shadow:inset 0 0 0 99px #ffc06755}#grid .sel{box-shadow:inset 0 0 0 5px #ffc067}#grid .check{box-shadow:inset 0 0 0 99px #ff3b2a99}#grid .hint{box-shadow:inset 0 0 0 5px var(--fire)}
+#grid .dot::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#1d8f74}#grid .d.dot::after{background:var(--fire)}#grid .take::after{content:"";position:absolute;inset:6%;border-radius:50%;border:4px solid #ff5a3c}
+#grid i{position:absolute;font:700 13px "Alegreya Sans",sans-serif;-webkit-text-stroke:0;color:#33101f;left:3px;top:2px}#grid .d i{color:#f7ead6}#grid i+i,#grid i.f{left:auto;right:4px;top:auto;bottom:2px}
+</style>
+<header id="top"><h1>Wizard chess</h1><button id="bGames">Past games</button><button id="bNew" class="go">New game</button></header>
+<main>
+<section id="hall" aria-label="Board">
+  <div id="wake">Waking the stones…</div>
+  <canvas id="c" tabindex="0" aria-label="3D chess board. Use the order box to move pieces by keyboard."></canvas>
+  <div id="flat" hidden><div id="grid"></div></div>
+  <div id="say" aria-hidden="true"></div>
+  <div id="end" hidden role="status"><h2 id="endT"></h2><p id="endP"></p><div><button id="bWatch">Watch it again</button><button class="go" id="bAgain">Play again</button></div></div>
+  <div id="tools">
+    <button id="bUndo" title="Take back your last move"><svg viewBox="0 0 24 24"><path d="M9 6 4 11l5 5M4 11h10a6 6 0 0 1 0 12h-2" transform="translate(0 -3)"/></svg><span>Undo</span></button>
+    <button id="bHint" title="Ask for a suggestion"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.600 1.100-2.200A6 6 0 0 0 12 3z"/></svg><span>Hint</span></button>
+    <button id="bTurn" title="See the board from the other side"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5"/></svg><span>Turn</span></button>
+    <button id="bTop" aria-pressed="false" title="Look straight down"><svg viewBox="0 0 24 24"><path d="M2 12s4-6.500 10-6.500S22 12 22 12s-4 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="2.800"/></svg><span>Above</span></button>
+    <button id="bFlat" aria-pressed="false" title="Plain 2D board"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM12 4v16M4 12h16"/></svg><span>Flat</span></button>
+    <button id="bSound" aria-pressed="true" title="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg><span>Sound</span></button>
+  </div>
+</section>
+
+<style>
+#panel{display:flex;flex-direction:column;background:var(--slab);min-height:0}
+#state{padding:16px 18px 4px}#state h2{font-size:29px}#state p{margin:4px 0 0;color:var(--dim);min-height:1.4em}#state p.bad{color:var(--ember)}
+#order{display:flex;gap:6px;padding:10px 18px 14px}#order input{flex:1;height:46px;background:#220b16;border:1px solid var(--edge);border-radius:6px;padding:0 12px}#order input::placeholder{color:#b88f94}#order button{min-height:46px}
+#mic{padding:0 11px}#mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;display:block}#mic.on{background:var(--ember);color:#33101f;border-color:var(--ember)}
+#rec{flex:1;display:flex;flex-direction:column;min-height:0;background:#31121f}
+#sides{display:grid;grid-template-columns:44px 1fr 1fr;padding:10px 18px 6px;font-weight:700;gap:0 6px}#sides small{display:block;font-weight:400;font-size:15px;color:var(--dim);line-height:1.1;letter-spacing:-.02em;min-height:17px}
+#moves{flex:1;overflow-y:auto;margin:0;padding:0 18px 10px;list-style:none;scrollbar-color:var(--edge) transparent}
+#moves li{display:grid;grid-template-columns:44px 1fr 1fr;gap:0 6px;align-items:center}#moves li+li{border-top:1px solid #4a1f33}#moves span{color:var(--dim);font-variant-numeric:lining-nums tabular-nums}
+#moves button{border:0;background:none;text-align:left;min-height:38px;padding:0 9px;margin-left:-9px;font-weight:500;font-size:18px;white-space:nowrap}#moves button:hover{background:#4a1f33}#moves [aria-current]{background:var(--ink)!important;color:#33101f}#moves em{font:16px/1 "DejaVu Sans","Segoe UI Symbol",sans-serif;color:var(--ember);margin-left:6px}#moves [aria-current] em{color:#b5321a}
+#moves .none{display:block;color:var(--dim);padding:8px 0;border:0}
+#told{padding:8px 18px;color:var(--dim);font-size:16px;line-height:1.3;min-height:38px}
+#nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 18px 8px}#nav button{padding:0}#nav svg{width:20px;height:20px;fill:currentColor;display:block;margin:auto}
+#file{display:flex;gap:6px;padding:0 18px 16px}#file button{flex:1;padding:0 8px;font-size:16px;white-space:nowrap}
+dialog{background:var(--slab);color:var(--ink);border:1px solid var(--edge);border-radius:12px;padding:22px;width:min(480px,calc(100vw - 32px));max-height:calc(100% - 32px)}dialog::backdrop{background:#16060ecc}dialog h2{font-size:34px;margin-bottom:12px}
+fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:700;margin-bottom:6px}.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:6px}
+.pick label{position:relative;border:1px solid var(--edge);border-radius:6px;padding:9px 11px;cursor:pointer;line-height:1.2;min-height:44px}.pick small{display:block;color:var(--dim);font-size:14px}.pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}.pick label:has(:checked){border-color:var(--fire);box-shadow:inset 0 0 0 1px var(--fire);background:#4a1f33}.pick label:has(:focus-visible){outline:3px solid var(--fire);outline-offset:2px}
+.row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}.tick{display:flex;gap:10px;align-items:center;min-height:44px}.tick input{width:20px;height:20px;accent-color:var(--fire)}
+#lib{list-style:none;margin:0 0 14px;padding:0;max-height:38vh;overflow-y:auto}#lib li{display:flex;gap:6px;align-items:center;border-top:1px solid var(--edge);padding:6px 0}#lib .o{flex:1;text-align:left;border:0;background:none;padding:4px 8px;line-height:1.25}#lib .o:hover{background:#4a1f33}#lib small{display:block;color:var(--dim);font-size:15px}
+textarea{width:100%;height:84px;background:#220b16;border:1px solid var(--edge);border-radius:6px;padding:10px;font-size:16px;resize:vertical}#pgnErr{color:var(--ember);min-height:1.4em;margin:2px 0 8px}
+#four{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#four button{font:44px/1.1 "DejaVu Sans","Segoe UI Symbol",sans-serif;padding:8px 0}#four small{display:block;font:15px "Alegreya Sans",sans-serif}
+@media(max-width:899px){
+ main{grid-template:minmax(0,1fr) minmax(250px,40%)/minmax(0,1fr)}
+ #panel{display:grid;grid-template:auto 1fr auto/minmax(0,1fr) minmax(0,1.1fr)}#state{grid-area:1/1}#order{grid-area:2/1;align-self:start}#rec{grid-area:1/2/4/3}#more{grid-area:3/1}
+}
+@media(min-width:900px){#panel #more{order:3;background:#31121f}}
+@media(max-width:599px){
+ #top{min-height:50px;padding:4px 8px 4px 14px;gap:6px}#top h1{font-size:27px}#top button{padding:0 10px;font-size:16px}
+ main{grid-template-rows:minmax(0,1fr) minmax(270px,46%)}
+ #tools{left:8px;bottom:8px;gap:4px}#tools button{padding:0 11px}#tools span{display:none}
+ #panel{display:flex}#state{padding:10px 14px 0}#state h2{font-size:24px}#state p{font-size:16px;margin-top:1px;min-height:0}#order{padding:8px 14px}#sides{padding:6px 14px 2px}#sides small{display:inline;margin-left:6px;font-size:13px}#moves{padding:0 14px 4px}#moves button{min-height:34px}#told{display:none}#more{display:flex;gap:6px;padding:6px 14px 10px;background:#31121f}#nav{padding:0;flex:1.3;gap:3px}#file{padding:0;flex:1.15;gap:3px}#file button{font-size:15px;padding:0 2px}#file #bSave{display:none}
+}
+@media(min-width:600px) and (max-width:899px){#told{display:none}#moves button{min-height:36px}#sides{padding-top:12px}#state{padding-top:12px}#state h2{font-size:25px}#nav{gap:4px;padding-bottom:6px}#file{padding-bottom:12px}}
+</style>
+<section id="panel" aria-label="Orders and record">
+  <div id="state"><h2 id="who" aria-live="polite">Your move</h2><p id="note" aria-live="polite">Tap a piece, or give it an order.</p></div>
+  <form id="order"><input id="cmd" placeholder="Knight to f3" aria-label="Order a move" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="button" id="mic" hidden aria-pressed="false" aria-label="Speak your orders"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg></button><button class="go">Order</button></form>
+  <div id="rec"><div id="sides"><span></span><div>Ivory<small id="tookW"></small></div><div>Obsidian<small id="tookB"></small></div></div><ol id="moves" aria-label="Move record"></ol><div id="told"></div></div>
+  <div id="more"><div id="nav">
+    <button id="n0" aria-label="Go to the start"><svg viewBox="0 0 24 24"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button><button id="n1" aria-label="Back one move"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button><button id="nP" aria-label="Replay the battle"><svg viewBox="0 0 24 24"><path id="pp" d="M6 4l14 8-14 8z"/></svg></button><button id="n2" aria-label="Forward one move"><svg viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button><button id="n3" aria-label="Go to the latest move"><svg viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM4 5v14l11-7z"/></svg></button></div>
+    <div id="file"><button id="bCopy">Copy PGN</button><button id="bSave" hidden>Save file</button><button id="bResign">Resign</button></div></div>
+</section>
+</main>
+
+<dialog id="dNew" aria-labelledby="hN"><form method="dialog"><h2 id="hN">New game</h2>
+  <fieldset><legend>Opponent</legend><div class="pick"><label><input type="radio" name="foe" value="novice">Novice<small>Makes blunders</small></label><label><input type="radio" name="foe" value="adept" checked>Adept<small>A fair fight</small></label><label><input type="radio" name="foe" value="master">Master<small>Gives little away</small></label><label><input type="radio" name="foe" value="two">A friend<small>Same screen</small></label></div></fieldset>
+  <fieldset id="fSide"><legend>You command</legend><div class="pick"><label><input type="radio" name="side" value="1" checked>Ivory<small>Moves first</small></label><label><input type="radio" name="side" value="-1">Obsidian<small>Moves second</small></label><label><input type="radio" name="side" value="0">Either<small>Let fate decide</small></label></div></fieldset>
+  <label class="tick" id="lSwing" hidden><input type="checkbox" id="swing" checked>Turn the board after each move</label>
+  <label class="tick"><input type="checkbox" id="quick">Quick battles</label>
+  <div class="row"><button value="no">Cancel</button><button class="go" value="ok">Begin</button></div></form></dialog>
+<dialog id="dLib" aria-labelledby="hL"><h2 id="hL">Past games</h2><ul id="lib"></ul>
+  <label for="pgn"><b>Load a game record</b></label><textarea id="pgn" placeholder="Paste PGN, such as 1. e4 e5 2. Nf3 Nc6" spellcheck="false"></textarea><p id="pgnErr" role="alert"></p><div class="row"><button id="bClose">Close</button><button class="go" id="bLoad">Load record</button></div></dialog>
+<dialog id="dPro" aria-labelledby="hP"><h2 id="hP">Your pawn is promoted</h2><div id="four"></div></dialog>
+
+<script src="vendor/three.min.js"></script>
+<script src="standalone.js"></script><script src="sfx.js"></script><script src="engine.js"></script><script src="orders.js"></script><script src="stage.js"></script><script src="app.js"></script>
+</body></html>
